@@ -11,7 +11,7 @@ const load=()=>{try{const s=JSON.parse(ls.get('save'));if(s&&s.v===1&&Array.isAr
 const guest=()=>Net.role==='guest',save=()=>{if(g&&!g.mirror)ls.set('save',JSON.stringify(g))};
 const player=()=>g.players.find(p=>p.slot===me)||{strike:0,back:0};
 function own(s){g=new Sim.Game(s);const p=g.join(token,name||'Host');me=p.slot;if(me!==0){// the owner of a save is always the host
-    g.players=[];g.u=g.u.filter(u=>u.k!=='cmdr');for(const u of g.u)u.o=0;g.join(token,name||'Host');me=0}clearSel();lastWave=g.wave;seenRep=g.report&&g.report.id}
+    g.players=[];g.u=g.u.filter(u=>u.k!=='cmdr');for(const u of g.u)if(u.k!=='truck')u.o=0;g.join(token,name||'Host');me=0}clearSel();lastWave=g.wave;seenRep=g.report&&g.report.id}
 let lastWave=0,seenRep=null;
 
 function toast(t,bad){const l=$('toasts');for(const c of l.children)if(c.textContent===t)c.remove();const p=el('p',bad?'bad':'',t);l.append(p);while(l.children.length>3)l.firstChild.remove();setTimeout(()=>p.remove(),bad?4200:3000)}
@@ -21,6 +21,7 @@ const mine=()=>g.u.filter(u=>u.o===me);
 
 // ---- dock ----
 let dockKey='',actKey='';
+const DY=['drill','gen','gun','depot','wall','gate','camp','mortar','arc','fix'];
 const price=(a,c)=>{const s=el('small');if(a||!c){s.append(el('i','ic al'),String(a))}if(c)s.append(el('i','ic cr'),String(c));return s};
 function card(k,d,fn){const b=el('button','cd');b.dataset.a=d.a;b.dataset.c=d.c;const i=el('img');i.src=ICON[k];i.alt='';b.append(i,el('b','',d.n),price(d.a,d.c));b.onclick=fn;return b}
 function afford(){for(const b of document.querySelectorAll('#tray [data-a]'))b.classList.toggle('poor',g.alloy<+b.dataset.a||g.crystal<+b.dataset.c)}
@@ -28,24 +29,25 @@ function info(img,title,text){const w=el('div','info');if(img){const i=el('img')
 function btn(t,cls,fn,sub){const b=el('button',cls,t);if(sub)b.append(sub);b.onclick=()=>{Sound.init();Sound.play('tap');fn()};return b}
 function dock(){
   const p=player(),night=g.phase==='night',b=ui.sel&&g.byId.get(ui.sel);if(ui.sel&&!b)ui.sel=0;
-  const troops=mine().filter(u=>u.k!=='cmdr'),cm=mine().find(u=>u.k==='cmdr'),cmOn=cm&&ui.units.has(cm.id),sq=troops.length&&troops.every(u=>ui.units.has(u.id));
-  const ak=[night,cmOn,!!cm,p.back|0,troops.length,sq,ui.units.size,Math.ceil(p.strike),ui.aiming,me,g.mendCost()>0&&!night,g.mirror].join();
+  const troops=mine().filter(u=>u.nm),one=ui.units.size===1&&troops.find(u=>ui.units.has(u.id)),cm=mine().find(u=>u.k==='cmdr'),cmOn=cm&&ui.units.has(cm.id),sq=troops.length&&troops.every(u=>ui.units.has(u.id));
+  const ak=[night,cmOn,!!cm,p.back|0,troops.length,g.fallen.length,sq,ui.units.size,Math.ceil(p.strike),ui.aiming,me,g.mendCost()>0&&!night,g.mirror].join();
   if(ak!==actKey){actKey=ak;const a=$('acts');a.textContent='';
     a.append(btn(cm?'Commander':'Back in '+Math.ceil(p.back||0),cmOn?'on':cm?'':'wait',()=>{const c=mine().find(u=>u.k==='cmdr');if(!c)return;if(ui.units.has(c.id)&&ui.units.size===1)View.go(c.x,c.z+1);ui.units.clear();ui.units.add(c.id);if(ui.build||ui.sel)stopBuild()}));
-    if(troops.length)a.append(btn('Squad '+troops.length,sq?'on':'',()=>{const l=mine().filter(u=>u.k!=='cmdr');if(l.every(u=>ui.units.has(u.id)))ui.units.clear();else for(const u of l)ui.units.add(u.id);if(ui.build)stopBuild()}));
+    if(troops.length)a.append(btn('Squad '+troops.length,sq?'on':'',()=>{const l=mine().filter(u=>u.nm);if(l.every(u=>ui.units.has(u.id)))ui.units.clear();else for(const u of l)ui.units.add(u.id);if(ui.build)stopBuild()}));
     if(night)a.append(btn(p.strike>0?'Strike '+Math.ceil(p.strike):'Strike',ui.aiming?'on':p.strike>0?'wait':'',()=>{if(player().strike>0)return;const on=!ui.aiming;stopBuild();ui.aiming=on}));
-    else{if(!g.mirror)a.append(btn('Research','',research));if(g.mendCost()>0)a.append(btn('Repair all','',()=>send({c:'mend'}),undefined));
+    else{if(troops.length||g.fallen.length)a.append(btn('Roster','',()=>roster()));if(!g.mirror)a.append(btn('Research','',research));if(g.mendCost()>0)a.append(btn('Repair all','',()=>send({c:'mend'}),undefined));
       if(!g.mirror)a.append(btn('Start night '+g.night,'go',askStart))}}
-  const k=ui.aiming?'aim':ui.build?'b'+ui.build:b?['s',b.id,b.l,b.ct>0,b.q.join(),night,g.troops(),g.cap(),Math.ceil(b.hp/20)].join():'cards';
+  const k=ui.aiming?'aim':ui.build?'b'+ui.build:b?['s',b.id,b.l,b.ct>0,b.q.join(),night,g.troops(),g.cap(),Math.ceil(b.hp/20),!!b.fire,b.nr,Math.ceil((b.am||0)/5),b.cr|0].join():one?['u',one.id,one.xp|0,one.kl,Math.ceil(one.hp/8)].join():'cards';
   if(k!==dockKey){const old=dockKey,sc=$('tray').querySelector('.cards');const x=sc&&k[0]===old[0]?sc.scrollLeft:0;dockKey=k;const t=$('tray');t.textContent='';
     if(ui.aiming){const w=info('',"Orbital strike",'Tap where it should land. It arrives after a moment.');w.append(btn('Cancel','b',()=>{ui.aiming=false}));t.append(w)}
     else if(ui.build){const d=B[ui.build],w=info(ui.build,d.n,d.d+(ui.build==='wall'?'':' Touch the ground, slide to line it up, let go to build.'));w.append(btn('Done','b go',stopBuild));t.append(w)}
-    else if(b){const d=B[b.k],lab=d.n+(b.k==='core'?'':', level '+b.l),hp=Math.ceil(b.hp)+' of '+g.maxHp(b)+' strength',extra=b.ct>0?'Being built':b.k==='gun'||b.k==='arc'||b.k==='mortar'?d.d:b.k==='camp'?g.troops()+' of '+g.cap()+' troops'+(b.q.length?', '+b.q.length+' in training':''):hp,w=info(b.k,lab,extra);
+    else if(b){const d=B[b.k],lab=d.n+(b.k==='core'?'':', level '+b.l),hp=Math.ceil(b.hp)+' of '+g.maxHp(b)+' strength',extra=b.ct>0?'Being built':b.fire?'On fire! Send an Engineer, or build a Repair bay nearby.':d.ammo?'Ammo '+Math.ceil(b.am)+' of '+d.ammo+(b.nr&&night?'. Trucks cannot reach it: add a Gate.':'. '+hp):d.stock?'Ammo crates '+(b.cr|0)+' of '+Math.round(g.stock(b))+', trucks '+(b.k==='core'?1:b.l)+'. '+hp:b.k==='arc'?d.d:b.k==='camp'?g.troops()+' of '+g.cap()+' troops'+(b.q.length?', '+b.q.length+' in training':''):hp,w=info(b.k,lab,extra);
       if(b.k==='camp'&&b.ct<=0){const c=el('div','cards');for(const q of['rifle','heavy','eng'])c.append(card(q,U[q],()=>{Sound.init();if(!send({c:'train',id:b.id,k:q}))Sound.play('tap')}));w.append(c)}
       if(b.k!=='core'){if(b.l<3&&b.ct<=0){const c=Sim.upCost(b),q=btn('Upgrade','b go',()=>send({c:'up',id:b.id}),price(c.a,c.c));q.dataset.a=c.a;q.dataset.c=c.c;w.append(q)}
         const r=g.refund(b);w.append(btn('Sell','b',()=>{send({c:'sell',id:b.id});ui.sel=0},price(r.a,r.c)))}
       w.append(btn('Close','b',()=>{ui.sel=0}));t.append(w)}
-    else{const c=el('div','cards');for(const q of['drill','gen','gun','wall','camp','mortar','arc','fix'])c.append(card(q,B[q],()=>{Sound.init();Sound.play('tap');stopBuild();ui.sel=0;ui.build=q}));t.append(c);c.scrollLeft=x}
+    else if(one){const rk=Sim.rankOf(one.xp),tr=Sim.TRAIT[one.tr],w=info(one.k,Sim.RANK[rk][0]+' '+one.nm,U[one.k].n+'. '+(tr?tr.n+': '+tr.d.toLowerCase()+'. ':'')+one.kl+' kills, '+one.nt+(one.nt===1?' night':' nights')+' served. '+Math.ceil(one.hp)+' of '+Math.round(g.uMax(one))+' health.');w.append(btn('Close','b',()=>ui.units.clear()));t.append(w)}
+    else{const c=el('div','cards');for(const q of DY)c.append(card(q,B[q],()=>{Sound.init();Sound.play('tap');stopBuild();ui.sel=0;ui.build=q}));t.append(c);c.scrollLeft=x}
   }
   afford()}
 function stopBuild(){ui.build='';ui.ghost=[];ui.aiming=false;ui.aim=null}
@@ -53,6 +55,11 @@ function stopBuild(){ui.build='';ui.ghost=[];ui.aiming=false;ui.aim=null}
 // ---- readouts ----
 const put=(i,t)=>{const e=$(i);if(e.textContent!==t)e.textContent=t},mmss=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0');
 const WAY=['east','south-east','south','south-west','west','north-west','north','north-east'],way=a=>WAY[Math.round(a/(Math.PI/4))%8];
+// small icons, pixel by pixel
+{const pic=(rows,pal)=>{const c=document.createElement('canvas');c.width=c.height=9;const x=c.getContext('2d');rows.forEach((r,j)=>[...r].forEach((k,i)=>{if(k!=='.'){x.fillStyle=pal[k];x.fillRect(i,j,1,1)}}));return'url('+c.toDataURL()+')'},r=document.documentElement.style;
+  r.setProperty('--i-al',pic(['..ooooo..','.olllmmo.','ollmmmmdo','olmmmmddo','ommmmmddo','ommmmdddo','ommddddeo','.oddddeo.','..ooooo..'],{o:'#3a1f2b',l:'#f8d078',m:'#e07f3c',d:'#b85a38',e:'#8c3f36'}));
+  r.setProperty('--i-cr',pic(['....o....','...olo...','..ollmo..','.ollmmdo.','.olmmmdo.','.olmmddo.','..ommdo..','...odo...','....o....'],{o:'#102a33',l:'#fbf5e2',m:'#8df0e2',d:'#45c2c4'}));
+  r.setProperty('--i-pw',pic(['....ooooo','...ollmo.','..ollmo..','.ollmooo.','.olllmmo.','.ooolmo..','..olmo...','.olmo....','.ooo.....'],{o:'#3a1f2b',l:'#fff0b8',m:'#f2a850'}))}
 {const s=$('strip');for(let i=1;i<=Sim.WAVES;i++){const u=el('u');u.style.left=Sim.waveAt(i)/Sim.NIGHT*100+'%';s.prepend(u)}}
 let warned=0;
 function readouts(){
@@ -70,18 +77,20 @@ function readouts(){
     else if(g.b.filter(b=>b.k==='drill').length<2)h='A second Drill pays for itself fast.';
     else if(!has('gen')&&g.dem>=6)h='Turrets and drills need power. Add a Generator.';
     else if(g.b.filter(b=>b.k==='gun').length<2)h='Place two Gun turrets a few steps out from the Core.';
+    else if(!has('depot')&&g.b.filter(b=>b.k==='gun').length>2)h='Guns burn through ammo. An Ammo depot adds a truck to keep them loaded.';
     else if(!night&&!g.mirror)h='Ready. Start the night: nothing is mined until you do.';
     else if(night&&g.wave<2&&!has('camp')&&g.t>60)h='Build a Barracks when you can, then train a squad.';
     else if(g.pods.length&&g.stats.pods===0&&g.t<420)h='Supply pod on the map, in blue. Tap Commander, then tap the pod.'}
+  if(!h&&night&&!ui.build&&!ui.sel&&!ui.aiming&&g.b.some(b=>b.nr&&b.am<B[b.k].ammo*.7))h='Trucks cannot reach every turret. Swap a wall piece for a Gate.';
   const H=$('hint');if(H.textContent!==h)H.textContent=h;H.hidden=!h}
 
 // ---- map ----
 let mapBg=null,mapSeed=null;const mc=$('map').getContext('2d'),MS=224/N;
 function minimap(){
   if(mapSeed!==g.seed){mapSeed=g.seed;mapBg=document.createElement('canvas');mapBg.width=mapBg.height=224;const c=mapBg.getContext('2d');c.fillStyle='#2f6168';c.fillRect(0,0,224,224);c.fillStyle='#8a7c98';for(let i=0;i<N*N;i++)if(g.rock[i])c.fillRect(i%N*MS,(i/N|0)*MS,MS+.5,MS+.5);for(const s of g.seams){c.fillStyle=s.k==='a'?'#e9a35c':'#74e3d2';c.beginPath();c.arc((s.x+1)*MS,(s.z+1)*MS,4,0,7);c.fill()}}
-  mc.drawImage(mapBg,0,0);mc.fillStyle='#f0e7d3';for(const b of g.b){const s=B[b.k].s*MS;mc.fillRect(b.x*MS,b.z*MS,s,s)}
+  mc.setTransform(.5,0,0,.5,0,0);mc.imageSmoothingEnabled=false;mc.drawImage(mapBg,0,0);mc.fillStyle='#f0e7d3';for(const b of g.b){const s=B[b.k].s*MS;mc.fillRect(b.x*MS,b.z*MS,s,s)}
   for(const e of g.e){const s=e.k==='nest'||e.k==='boss'?13:5;mc.fillStyle='#ff4a6e';mc.fillRect(e.x*MS-s/2,e.z*MS-s/2,s,s)}
-  for(const u of g.u){const s=u.k==='cmdr'?9:6;mc.fillStyle=View.PCS[u.o]||'#fff';mc.beginPath();mc.arc(u.x*MS,u.z*MS,s/2,0,7);mc.fill()}
+  for(const u of g.u){const s=u.k==='cmdr'?10:6;mc.fillStyle=View.PCS[u.o]||'#f5d04a';mc.fillRect(Math.round(u.x*2)*2-s/2,Math.round(u.z*2)*2-s/2,s,s)}
   for(const p of g.pods){mc.fillStyle='#5cc8ff';mc.strokeStyle='#fff';mc.lineWidth=2;mc.beginPath();mc.arc(p.x*MS,p.z*MS,6+2*Math.sin(performance.now()/200),0,7);mc.fill();mc.stroke()}
   if(g.phase==='night'&&g.wave<Sim.WAVES&&Sim.waveAt(g.wave+1)-g.t<40)for(const a of g.dirs){const c=Math.cos(a),s=Math.sin(a),m=100/Math.max(Math.abs(c),Math.abs(s));mc.save();mc.translate(112+c*m,112+s*m);mc.rotate(a);mc.fillStyle=performance.now()%700<400?'#ff4a6e':'#ffd0d8';mc.beginPath();mc.moveTo(-16,0);mc.lineTo(6,-13);mc.lineTo(6,13);mc.fill();mc.restore()}
   const q=[[0,0],[innerWidth,0],[innerWidth,innerHeight],[0,innerHeight]].map(([x,y])=>View.ground(x,y));mc.strokeStyle='#fff';mc.lineWidth=2;mc.beginPath();for(const p of q)mc.lineTo(p.x*MS,p.z*MS);mc.closePath();mc.stroke()}
@@ -130,14 +139,17 @@ const row=(...b)=>{const r=el('div','row');r.append(...b);return r},para=(t,c)=>
 function line(t,sub,right,fn){const b=el(fn?'button':'div');const s=el('span','',t);if(sub)s.append(el('small','',sub));b.append(s);if(right!==undefined)b.append(el('b','',right));if(fn)b.onclick=()=>{Sound.init();Sound.play('tap');fn()};return b}
 const askStart=()=>dlg('Night '+g.night,b=>{const guns=g.b.filter(q=>B[q.k].dmg&&q.k!=='core').length;b.append(para('Fourteen waves over 30 minutes. Keep the Core standing until dawn. Your progress is saved as you go, so you can stop and come back.'));if(!guns)b.append(para('You have no turrets yet.','err'));b.append(row(btn('Start','go',()=>{closeDlg();send({c:'start'});save()}),btn('Not yet','quiet',closeDlg)))});
 function research(){dlg('Research',b=>{b.append(para('You have '+g.salvage+' salvage. Earn it by surviving waves, collecting pods and destroying nests.'));const l=el('div','ls');for(const k in TECH){const v=g.tech[k],c=Sim.techCost(v),max=v>=Sim.TMAX,q=line(TECH[k].n+'  '+v+'/'+Sim.TMAX,TECH[k].d,undefined,max?null:()=>{if(!send({c:'tech',k}))research()});if(g.salvage<c)q.classList.add('poor');q.append(el('b','pr',max?'Done':String(c)));l.append(q)}b.append(l,row(btn('Done','go',closeDlg)))})}
-function report(r){const w=r.won;dlg(w?'Dawn':'The Core fell',b=>{b.append(para(w?'Night '+r.night+' is over and the outpost stands. The next one will be harder.':'What is left of the outpost is still yours. Patch it up and try night '+r.night+' again.'));const l=el('div','ls');l.append(line('Waves survived','',r.waves+' of '+Sim.WAVES),line('Enemies killed','',String(r.kills)),line('Pods and nests','',r.pods+' and '+r.nests),line('Buildings lost','',String(r.lost)),line('Salvage earned',guest()?'Also added to your own outpost':'','+'+r.gain));b.append(l,row(btn('Back to the outpost','go',closeDlg)))})}
+function roster(back){dlg('Roster',b=>{const l=el('div','ls'),live=g.u.filter(u=>u.nm).sort((a,b)=>b.xp-a.xp);if(!live.length&&!g.fallen.length)b.append(para('No soldiers yet. Build a Barracks and train some. Anyone who dies stays dead.'));
+    for(const u of live)l.append(line(Sim.RANK[Sim.rankOf(u.xp)][0]+' '+u.nm,U[u.k].n+(Sim.TRAIT[u.tr]?', '+Sim.TRAIT[u.tr].n.toLowerCase():'')+', '+u.nt+(u.nt===1?' night':' nights'),u.kl+(u.kl===1?' kill':' kills')));b.append(l);
+    if(g.fallen.length){b.append(el('h2','sub','The fallen'));const f=el('div','ls');for(const q of g.fallen)f.append(line(q.rk+' '+q.nm,(U[q.k]?U[q.k].n:'')+', '+q.kl+(q.kl===1?' kill':' kills')+'. Lost on night '+q.n+' to '+q.by,''));b.append(f)}b.append(row(btn('Done','go',back||closeDlg)))})}
+function report(r){const w=r.won;dlg(w?'Dawn':'The Core fell',b=>{b.append(para(w?'Night '+r.night+' is over and the outpost stands. The next one will be harder.':'What is left of the outpost is still yours. Patch it up and try night '+r.night+' again.'));const l=el('div','ls');l.append(line('Waves survived','',r.waves+' of '+Sim.WAVES),line('Enemies killed','',String(r.kills)),line('Pods and nests','',r.pods+' and '+r.nests),line('Buildings lost','',String(r.lost)),line('Soldiers lost','',String(r.dead||0)),line('Salvage earned',guest()?'Also added to your own outpost':'','+'+r.gain));b.append(l,row(btn('Back to the outpost','go',closeDlg)))})}
 function menu(){dlg('Paused',b=>{if(guest()||Net.guests)b.firstChild.textContent='Menu';const l=el('div','ls');
     if(!guest())l.append(line('Play with friends',room?'Code '+room+', '+Net.guests+' joined':'Up to four players',room?'Open':'Off',invite));
-    l.append(line('Sound','',Sound.on?'On':'Off',()=>{Sound.toggle();menu()}),line('How to play','','',how));
+    l.append(line('Sound','',Sound.on?'On':'Off',()=>{Sound.toggle();menu()}),line('Roster','Your soldiers, and those you lost','',()=>roster(menu)),line('How to play','','',how));
     if(!guest()){l.append(line('Backup','Move your outpost to another phone','',backup));if(g.phase==='night')l.append(line('Give up this night','Keeps what still stands','',()=>dlg('Give up the night?',b=>{b.append(para('It counts as a loss. Your remaining buildings stay.'),row(btn('Give up','go',()=>{send({c:'retreat'})}),btn('Keep fighting','quiet',closeDlg)))})));
       l.append(line('New outpost','A different planet surface, from nothing','',()=>dlg('Abandon this outpost?',b=>{b.append(para('This erases the whole outpost and its research. It cannot be undone.'),row(btn('Erase and start again','go',()=>{Net.close();room='';own(null);save();View.go(MID,MID+2);closeDlg()}),btn('Keep it','quiet',closeDlg)))})))}
     b.append(l,row(btn('Resume','go',closeDlg),btn(guest()?'Leave':'Title screen','quiet',()=>{if(!guest())save();closeDlg();leave()})))})}
-function how(){dlg('How to play',b=>{for(const[t,d]of[['Move around.','Drag to look, pinch to zoom, or tap the map.'],['Build.','Tap a building, then touch the ground, slide to line it up, and let go. Drag to draw walls.'],['Command.','Tap Commander or Squad, then tap where they should go. They shoot by themselves. Double tap a soldier to pick all of that kind.'],['Power.','If you use more than you make, turrets and drills slow down.'],['Pods and nests.','Send troops to blue pods for supplies. Destroy red nests to stop their swarm.'],['Strike.','A heavy orbital blast, ready every 90 seconds.'],['Between nights.','Build, repair and research for as long as you like. The outpost stays as you leave it.']]){const p=el('p');p.append(el('b','',t+' '),d);b.append(p)}b.append(row(btn('Back','go',menu)))})}
+function how(){dlg('How to play',b=>{for(const[t,d]of[['Move around.','Drag to look, pinch to zoom, or tap the map.'],['Build.','Tap a building, then touch the ground, slide to line it up, and let go. Drag to draw walls.'],['Command.','Tap Commander or Squad, then tap where they should go. They shoot by themselves. Double tap a soldier to pick all of that kind.'],['Power.','If you use more than you make, turrets and drills slow down.'],['Ammo.','Guns and mortars run dry. Trucks drive ammo out from the Core and from Ammo depots, but they cannot climb walls: leave a Gate. A yellow bar is ammo running low, a flashing red bar is empty.'],['Fire.','Badly hit buildings burn and fire spreads. Engineers and Repair bays put it out. A lost depot explodes, so keep it away from everything else.'],['Soldiers.','Each has a name, a trait and a rank that grows. Death is permanent. Mortars and strikes hurt your own troops too.'],['Pods and nests.','Send troops to blue pods for supplies. Destroy red nests to stop their swarm.'],['Strike.','A heavy orbital blast, ready every 90 seconds.'],['Between nights.','Build, repair and research for as long as you like. The outpost stays as you leave it.']]){const p=el('p');p.append(el('b','',t+' '),d);b.append(p)}b.append(row(btn('Back','go',menu)))})}
 function backup(){dlg('Backup',b=>{const t=el('textarea');t.id='fBack';t.setAttribute('aria-label','Backup text');t.value=btoa(unescape(encodeURIComponent(JSON.stringify(g))));const m=para('Copy this text somewhere safe, or paste one from another phone and restore it.');b.append(m,t,row(btn('Copy','alt',async()=>{try{await navigator.clipboard.writeText(t.value);m.textContent='Copied.'}catch(e){t.focus();t.select()}}),btn('Restore','alt',()=>{try{const s=JSON.parse(decodeURIComponent(escape(atob(t.value.trim()))));if(s.v!==1||!Array.isArray(s.b)||!s.b.every(q=>Object.hasOwn(B,q.k))||typeof s.seed!=='number')throw 0;own(s);save();closeDlg();toast('Outpost restored')}catch(e){m.textContent='That is not a Vesper backup.';m.className='err'}}),btn('Back','quiet',menu)))})}
 function nameField(b){const l=el('label','','Your name');l.htmlFor='fName';const i=el('input');i.id='fName';i.maxLength=14;i.value=name;i.autocomplete='off';b.append(l,i);return()=>{name=i.value.trim()||name||'Player';ls.set('name',name)}}
 function invite(){
@@ -179,5 +191,5 @@ addEventListener('resize',resize);addEventListener('orientationchange',()=>setTi
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='play')save();pts.clear();gest=null;ui.ghost=[]}else{avg=16;frames=0;Sound.init()}});addEventListener('pagehide',()=>{if(mode==='play')save()});
 View.init(cv);ICON=View.icons([...Sim.BK,'rifle','heavy','eng']);own(load());resize();titleInfo();$('title').hidden=false;$('load').remove();requestAnimationFrame(t=>{last=t;loop(t)});
 {const j=new URLSearchParams(location.search).get('join');if(j){history.replaceState(null,'',location.pathname+(location.hostname==='localhost'?location.search.replace(/[?&]join=\w*/,'').replace(/^&/,'?'):''));joinDlg(j.toUpperCase().replace(/[^A-Z]/g,'').slice(0,5))}}
-if(location.hostname==='localhost')window.DEV={get g(){return g},ui,View,Net,set speed(v){speed=v},set avg(v){avg=v}};
+if(location.hostname==='localhost')window.DEV={Sim,get g(){return g},ui,View,Net,set speed(v){speed=v},set avg(v){avg=v}};
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});

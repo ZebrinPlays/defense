@@ -1,7 +1,7 @@
 // Co-op. The host runs the game; guests send orders and get snapshots. Phones talk directly (WebRTC);
 // PeerJS's free public server is only used to introduce them by code.
 const Net=(()=>{
-  const ABC='ACDEFHJKLMNPQRTUVWXY',PRE='vesper-outpost-1-',local=location.hostname==='localhost'&&new URLSearchParams(location.search).get('peer');
+  const ABC='ACDEFHJKLMNPQRTUVWXY',PRE='vesper-outpost-2-',local=location.hostname==='localhost'&&new URLSearchParams(location.search).get('peer');
   const opts=local?{host:'localhost',port:+local,path:'/',secure:false,config:{iceServers:[]}}:{};
   let peer=null,code='',conns=new Map(),up=null,role='',lastIn=0,tries=0,cb={},closing=false,timer=0;
   const newCode=()=>{const a=crypto.getRandomValues(new Uint32Array(5));return[...a].map(v=>ABC[v%ABC.length]).join('')};
