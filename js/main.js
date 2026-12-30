@@ -148,7 +148,7 @@ function openRoom(){Net.host({open(c){const first=!room;room=c;if(first)invite()
   leave(s){const p=g.players.find(q=>q.slot===s);if(p)toast(p.name+' has left');g.drop(s)},cmd:(s,m)=>g.cmd(s,m),full:()=>g.snap(true)})}
 function joinDlg(pre=''){dlg('Join a friend',b=>{const keep=nameField(b),l=el('label','','Five letter code');l.htmlFor='fCode';const i=el('input');i.id='fCode';i.maxLength=5;i.autocomplete='off';i.autocapitalize='characters';i.spellcheck=false;i.value=pre;const m=para('');b.append(l,i,m);
   const go=btn('Join','go',()=>{const c=i.value.toUpperCase().replace(/[^A-Z]/g,'');if(c.length!==5){m.textContent='The code has five letters.';m.className='err';return}keep();go.disabled=true;m.className='';m.textContent='Looking for the outpost';
-    Net.join(c,{token,name},{start(s,snap){me=s;g=new Sim.Mirror(snap);clearSel();seenRep=g.report&&g.report.id;lastWave=g.wave;if(mode!=='play')enter()},snap(s){g.apply(s)},no(t){toast(t,1);Sound.play('no')},state(t){if(t&&mode==='play')toast(t,1)},fail(t){if(mode==='play'){leave();dlg('Disconnected',b=>b.append(para(t),row(btn('OK','go',closeDlg))))}else{m.textContent=t;m.className='err';go.disabled=false}}})});
+    Net.join(c,{token,name},{start(s,snap){me=s;g=new Sim.Mirror(snap);clearSel();seenRep=g.report&&g.report.id;lastWave=g.wave;if(mode!=='play')enter()},snap(s){if(g.mirror)g.apply(s)},no(t){toast(t,1);Sound.play('no')},state(t){if(t&&mode==='play')toast(t,1)},fail(t){if(mode==='play'){leave();dlg('Disconnected',b=>b.append(para(t),row(btn('OK','go',closeDlg))))}else{m.textContent=t;m.className='err';go.disabled=false}}})});
   b.append(row(go,btn('Cancel','quiet',()=>{Net.close();closeDlg()})))})}
 
 // ---- getting in and out ----

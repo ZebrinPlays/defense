@@ -26,7 +26,7 @@ const Net=(()=>{
     timer=setTimeout(()=>again('No answer. Some mobile networks block direct connections: try joining the same Wi-Fi.'),14000);
     me.on('open',()=>{const c=me.connect(PRE+code,{reliable:true});
       c.on('open',()=>c.send({j:who}));
-      c.on('data',m=>{lastIn=Date.now();if(m.s&&m.you!==undefined){ok=true;tries=0;clearTimeout(timer);up=c;cb.state('');cb.start(m.you,m.s)}else if(m.no){if(!ok){const f=cb.fail;close();f(m.no)}else cb.no(m.no)}else if(m.bye){const f=cb.fail;close();lastIn=0;f('The host closed the outpost.')}else if(ok)cb.snap(m)});
+      c.on('data',m=>{if(peer!==me)return;lastIn=Date.now();if(m.s&&m.you!==undefined){ok=true;tries=0;clearTimeout(timer);up=c;cb.state('');cb.start(m.you,m.s)}else if(m.no){if(!ok){const f=cb.fail;close();f(m.no)}else cb.no(m.no)}else if(m.bye){const f=cb.fail;close();lastIn=0;f('The host closed the outpost.')}else if(ok)cb.snap(m)});
       c.on('close',()=>again('Lost the host.'))});
     me.on('error',e=>{if(e.type==='peer-unavailable'){if(ok||lastIn)again('The host has gone.');else{const f=cb.fail;close();f('No outpost with that code. Check the letters, and that the host has the game open.')}}else again('Could not reach the matchmaking service. Check your connection.')})}
   // coming back from another app: the introduction server drops sleeping phones
