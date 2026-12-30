@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outpost Vesper</title>
+<meta name="description" content="Build a fortified outpost on a hostile planet and hold it through 30-minute nights, alone or with up to three friends.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vesper">
+<meta name="theme-color" content="#12292d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="safe"></div>
+<p id="load">Landing</p>
+
+<div id="hud" hidden>
+  <div id="top">
+    <div id="res">
+      <span title="Alloy"><i class="ic al"></i><b id="al">0</b></span>
+      <span title="Crystal"><i class="ic cr"></i><b id="cr">0</b></span>
+      <span id="pwBox" title="Power used and made"><i class="ic pw"></i><b id="pw">0</b></span>
+    </div>
+    <div id="clock"><b id="time"></b><span id="waveT"></span><div id="strip"><i></i></div></div>
+    <button id="menuB" aria-label="Menu"><i></i><i></i><i></i></button>
+  </div>
+  <canvas id="map" width="224" height="224" aria-label="Map"></canvas>
+  <ul id="crew"></ul>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="dock">
+    <p id="hint" hidden></p>
+    <div id="acts"></div>
+    <div id="tray"></div>
+  </div>
+</div>
+
+<section id="title" class="scr" hidden>
+  <h1>Outpost<br>Vesper</h1>
+  <p id="tInfo"></p>
+  <div class="row"><button id="play" class="go">Enter outpost</button><button id="toJoin" class="alt">Join a friend</button></div>
+</section>
+
+<section id="dlg" class="scr mid" hidden><div class="card" role="dialog" aria-modal="true"><div id="dBody"></div></div></section>
+
+<script>addEventListener('error',()=>{const l=document.getElementById('load');if(l)l.textContent='This device could not start 3D graphics. Close other tabs and reload, or try another browser.'})</script>
+<script src="js/three.min.js?v=1"></script>
+<script src="js/peerjs.min.js?v=1"></script>
+<script src="js/sim.js?v=1"></script>
+<script src="js/view.js?v=1"></script>
+<script src="js/net.js?v=1"></script>
+<script src="js/audio.js?v=1"></script>
+<script src="js/main.js?v=1"></script>
+</body>
+</html>
